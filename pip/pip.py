@@ -90,7 +90,36 @@ def main():
     else:
         print("Warning: Not running with elevated privileges. Some scan features may be limited.")
 
+    # Main input loop
+    print("\n" + "="*60)
 
+    while True:
+        try:
+            # Get IP address input from user
+            user_input = input("\nEnter an IP address to scan (or 'quit' to exit): ").strip()
+
+            # Check for exit commands and terminate
+            if user_input.lower() in ['quit', 'exit', '-1', 'q']:
+                print("\nExiting PIP. Goodbye!")
+                break
+
+            # Handle empty input
+            if not user_input:
+                print("\nNo input provided. Please enter a valid IP address.")
+                continue
+            
+            # Validate IP address format
+            if not is_valid_ip_address(user_input):
+                print("\nInvalid IP address format. Please enter a valid IPv4 or IPv6 address.")
+                continue
+
+        except KeyboardInterrupt:
+            # Handle Ctrl+C gracefully
+            print("\n\nScan interrupted by user. Exiting... ")
+            break;
+
+        except Exception as e:
+            print(f"\n\n An unexpected error occurred: {e}")
 
 if __name__ == "__main__":
     """
