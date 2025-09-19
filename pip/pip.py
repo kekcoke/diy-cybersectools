@@ -62,7 +62,16 @@ def check_privileges():
 
 # def scan_ip_address(ip_address):
     
-# def is_valid_ip_address(ip_address):
+def is_valid_ip_address(ip_address):
+    """
+    Validate the provided IP address (IPv4 or IPv6).
+    Returns True if valid, False otherwise.
+    """
+    try:
+        ipaddress.ip_address(ip_address)
+        return True
+    except ValueError:
+        return False
 
 def main():
     """
