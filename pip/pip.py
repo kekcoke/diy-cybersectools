@@ -40,6 +40,26 @@ def show_banner():
     """
     print(banner)
 
+def check_privileges():
+    """
+    Check if the script is running with sufficient privileges for advanced scans.
+    Returns True if permitted. False otherwise.
+    """
+    # Check if running on Windows
+    if platform.system() == "Windows":
+        try:
+            # Attempt to access a Windows admin-only registry key
+            import winreg
+            winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, 
+                          "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run")
+            return True
+        except (ImportError, PermissionError):
+            return False
+    else:
+        # For Unix-like systems (Linux, macOS), check if effective UID is 0 (root)
+        return os.geteuid() == 0
+
+
 # def scan_ip_address(ip_address):
     
 # def is_valid_ip_address(ip_address):
@@ -60,7 +80,17 @@ def main():
     if not nmap.nmap_version():
         print("Error: nmap is not installed or not found in PATH.")
         sys.exit(1)
-    
+    else :
+        print(f"nmap version: {nmap.nmap_version()[0]}")
+
+    # Check privilege level
+    has_privileges = check_privileges()
+    if has_privileges:
+        print("Running with elevated privileges. Full scan capabilities enabled.")
+    else:
+        print("Warning: Not running with elevated privileges. Some scan features may be limited.")
+
+
 
 if __name__ == "__main__":
     """
