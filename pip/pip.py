@@ -56,6 +56,12 @@ def main():
     # Show banner
     show_banner()
 
+    # Verify nmap installation
+    if not nmap.nmap_version():
+        print("Error: nmap is not installed or not found in PATH.")
+        sys.exit(1)
+    
+
 if __name__ == "__main__":
     """
     Entry point for the PIP application.
