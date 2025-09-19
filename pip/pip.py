@@ -59,8 +59,6 @@ def check_privileges():
         # For Unix-like systems (Linux, macOS), check if effective UID is 0 (root)
         return os.geteuid() == 0
 
-
-# def scan_ip_address(ip_address):
     
 def is_valid_ip_address(ip_address):
     """
@@ -72,6 +70,37 @@ def is_valid_ip_address(ip_address):
         return True
     except ValueError:
         return False
+
+def get_port_range():
+    """
+    Prompt the user to enter a port range for scanning.
+    Returns a string representing the port range (e.g., "1-65535").
+    """
+
+    # Loop until valid input is received
+    while True:
+
+        # Prompt user for port range
+        port_range = input("Enter port range to scan (e.g., 1-65535) or press Enter for default (1-1024): ").strip()
+        
+        # Handle default case
+        if not port_range:
+            return "1-1024"  # Default port range
+        
+        # Validate port range format
+        try:
+            start, end = map(int, port_range.split('-'))
+
+            # Ensure ports are within valid range
+            if 1 <= start <= 65535 and 1 <= end <= 65535 and start <= end:
+                return f"{start}-{end}"
+            else:
+                print("Invalid port range. Please enter values between 1 and 65535.")
+        
+        except ValueError:
+            print("Invalid format. Please enter the port range in the format 'start-end'.")
+
+# def scan_ip_address(ip_address):
 
 def main():
     """
@@ -121,6 +150,9 @@ def main():
             if not is_valid_ip_address(user_input):
                 print("\nInvalid IP address format. Please enter a valid IPv4 or IPv6 address.")
                 continue
+
+            # Get port range from user
+            port_range = get_port_range()
 
         except KeyboardInterrupt:
             # Handle Ctrl+C gracefully
