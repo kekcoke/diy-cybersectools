@@ -185,12 +185,30 @@ def scan_ip_address(ip_address, port_range):
         # Eval ports and services
         open_ports_found = False
 
-        for proto in nm[ip_address].all_protocols():
-            lport = nm[ip_address][proto].keys()
-            for port in sorted(lport):
-                state = nm[ip_address][proto][port]['state']
-                service = nm[ip_address][proto][port]['name']
-                print(f"  Port {port}/{proto} - {state} - Service: {service}")
+        for pcl in nm[ip_address].all_protocols():
+            print(f"\nProtocol: {pcl.upper()}")
+
+            # Get all scanned ports given protocol
+            ports = nm[ip_address][pcl].keys()
+            # Sort 
+            sorted_ports = sorted(ports, key=int)
+
+            # Filter and show only open ports
+            for port in sorted_ports:
+                port_info = nm[ip_address][pcl][port]
+                port_state = port_info['state']
+            
+                # Only show open ports
+                if port_state == 'open':
+                    open_ports_found = True
+                    service = port_info.get('name', 'UNKNOWN')
+                    product = port_info.get('product', 'N/A')
+                    version = port_info.get('version', 'N/A')
+                    extra_info = port_info.get('extrainfo', '')
+
+                    # Format output
+                    print(f"  Port {port}/{pcl} - {port_state} - Service: {service} "
+                          f"Product: {product} Version: {version} {extra_info}".strip())
 
         if not open_ports_found:
             print("\nNo open ports found in the specified range.")
