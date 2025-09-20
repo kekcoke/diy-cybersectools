@@ -66,7 +66,12 @@ def is_valid_ip_address(ip_address):
     Returns True if valid, False otherwise.
     """
     try:
-        ipaddress.ip_address(ip_address)
+        if '/' in ip_address:
+            # Handle CIDR notation for networks
+            ipaddress.ip_network(ip_address, strict=False)
+        else:
+            # Handle single IP addresses
+            ipaddress.ip_network(ip_address)
         return True
     except ValueError:
         return False
@@ -117,7 +122,7 @@ def scan_ip_address(ip_address, port_range):
         2. Without elevated privileges: TCP connect scan only.
     """
 
-    print("f\n{'='*50}")
+    print(f"\n{'='*50}")
     print(f"Starting scan on {ip_address} for ports {port_range}...")
     print(f"{'='*50}")
 
@@ -133,13 +138,13 @@ def scan_ip_address(ip_address, port_range):
             # -sV: Version detection for services
             # -O:  OS detection (requires root)
             # -T4: Aggressive timing template (faster scanning)
-            scan_args = f'-sS -sV -O -T4 -p {port_range}'
+            scan_args = f'-sS -sV -O -T4'
             print("Running privileged scan (SYN + OS detection)...")
         else:
             # Basic TCP connect scan for unprivileged users
             # -sT: TCP connect scan (doesn't require root)
             # -sV: Version detection for services
-            scan_args = f'-sT -sV -T4 -p {port_range}'
+            scan_args = f'-sT -sV -T4'
             print("Running unprivileged scan (TCP connect)...")
             print("Note: For SYN scan and OS detection, run as administrator/root")
 
