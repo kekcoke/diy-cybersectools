@@ -231,11 +231,11 @@ def main():
     show_banner()
 
     # Verify nmap installation
-    if not nmap.nmap_version():
+    if not nmap.__version__:
         print("Error: nmap is not installed or not found in PATH.")
         sys.exit(1)
     else :
-        print(f"nmap version: {nmap.nmap_version()[0]}")
+        print(f"nmap version: {nmap.__version__}")
 
     # Check privilege level
     has_privileges = check_privileges()
