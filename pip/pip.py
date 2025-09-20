@@ -105,6 +105,166 @@ def get_port_range():
         except ValueError:
             print("Invalid format. Please enter the port range in the format 'start-end'.")
 
+def ping_test(nm, ip_address):
+    """Perform a simple ping test to check host availability"""
+
+    try:
+        # Ping the host
+        ping_result = nm.scan(ip_address, arguments='-sn')
+
+        # Check if host is up
+        if ip_address in nm.all_hosts():
+            print(f"✅ Host {ip_address} responds to ping - trying limited port scan...")
+
+            # Try a quick scan of common ports
+            nm.scan(ip_address, '22,80,443', arguments=scan_args.replace('-O', ''))  # Remove OS detection
+            
+            # Show results if any ports are open
+            if 'tcp' in nm[ip_address]:
+                show_results(nm, ip_address)
+            else:
+                print("No open ports found in quick scan")
+        else:
+            print(f"❌ Host {ip_address} does not respond to ping")
+
+    except Exception as ping_e:
+        print(f"❌ Connectivity test failed: {ping_e}")
+
+def scan_individual_host(nm, ip_address, port_range, scan_args):
+    """Scan a single host"""
+    
+    # Separator
+    print(f"\n{'='*60}")
+    print(f"Scanning host: {ip_address}")
+    print(f"{'='*60}")
+    
+    try:
+        
+        # First try: Standard scan
+        try:
+            nm.scan(ip_address, port_range, arguments=scan_args)
+        except Exception as e1:
+            print(f"\nMethod 1 failed: {e1}")
+            print("Trying Method 2...")
+
+            #   Second try: Scan with port range in arguments
+            full_args = f'{scan_args} -p {port_range}'
+            nm.scan(ip_address, arguments=full_args)
+        
+    except Exception as e:
+        print(f"❌ Scan failed for {ip_address}: {e}")
+        return
+
+    # Process results
+    # If host not found in results
+    if ip_address not in nm.all_hosts():
+        print(f"❌ Host {ip_address} not found in results.")
+        print("Possible reasons:")
+        print("  • Host is down or unreachable")
+        print("  • Firewall blocking scan")
+        print("  • Network configuration issue")
+        
+        # Attempt ping test as fallback
+        if ping_test(nm, ip_address):
+            print(f"✅ Host {ip_address} is reachable via ping.")
+        else:
+            print(f"❌ Host {ip_address} is not reachable via ping.")
+        return
+    
+    # Print results on console
+    show_results(nm, ip_address)
+
+def show_results(nm, ip_address):
+    """Show scan results for a host via console session"""
+    
+    # Get and show host status
+    host_status = nm[ip_address].state()
+    print(f"\n📊 Host Status: {host_status}")
+    
+    if host_status != 'up':
+        print(f"❌ Host {ip_address} is {host_status}")
+        return
+    
+    print(f"✅ Host {ip_address} is up and responding")
+    
+    # Show OS detection results if available
+    if 'osmatch' in nm[ip_address] and nm[ip_address]['osmatch']:
+        print(f"\n🖥️  Operating System Detection:")
+        
+        # Sort OS matches by accuracy, descending
+        os_matches = sorted(nm[ip_address]['osmatch'], 
+                          key=lambda x: int(x['accuracy']), reverse=True)
+        
+        # Show TOP 3 OS matches
+        for i, osmatch in enumerate(os_matches[:3], 1):
+            print(f"  {i}. {osmatch['name']} (Accuracy: {osmatch['accuracy']}%)")
+    else:
+        print(f"\n🖥️  OS detection: Not available")
+    
+    # Show ports and services
+    open_ports_found = False
+    total_ports_scanned = 0
+    
+    # Show results per protocol
+    for protocol in nm[ip_address].all_protocols():
+        print(f"\n🔍 Protocol: {protocol.upper()}")
+        
+        # Get and sort ports
+        ports = nm[ip_address][protocol].keys()
+        sorted_ports = sorted(ports, key=int)
+        total_ports_scanned += len(sorted_ports)
+        
+        # Show open ports
+        open_ports_this_protocol = []
+        for port in sorted_ports:
+            port_info = nm[ip_address][protocol][port]
+            port_state = port_info['state']
+            
+            # Only show open ports and services
+            if port_state == 'open':
+                open_ports_found = True
+                open_ports_this_protocol.append(port)
+                
+                service = port_info.get('name', 'unknown')
+                product = port_info.get('product', '')
+                version = port_info.get('version', '')
+                extra_info = port_info.get('extrainfo', '')
+                
+                # Build service description string
+                service_desc = service
+
+                if product and product != '':
+                    service_desc += f" ({product}"
+
+                    if version and version != '':
+                        service_desc += f" {version}"
+
+                    service_desc += ")"
+
+                # Build extra info string
+                if extra_info and extra_info != '':
+                    service_desc += f" - {extra_info}"
+                
+                print(f"  ✅ {port}/{protocol}: {service_desc}")
+        
+        # Show summary for this protocol
+        if open_ports_this_protocol:
+            print(f"  📋 Open ports: {', '.join(map(str, open_ports_this_protocol))}")
+
+        else:
+            print(f"  ❌ No open ports found")
+    
+    # Print final summary
+    if open_ports_found:
+        print(f"\n✅ Scan complete: Found open ports on {ip_address}")
+    else:
+        print(f"\n❌ No open ports found on {ip_address}")
+        print(f"   Scanned {total_ports_scanned} ports")
+        print("   Consider:")
+        print("   • Expanding port range")
+        print("   • Checking host firewall settings")
+        print("   • Verifying services are actually running")
+
 def scan_ip_address(ip_address, port_range):
     """
     Perform an nmap scan on the specified IP address.
@@ -130,98 +290,56 @@ def scan_ip_address(ip_address, port_range):
     nm = nmap.PortScanner()
 
     try:
-
         # Determine scan arguments based on privilege level
-        if check_privileges():
-            # Advanced scan with SYN stealth, service detection, and OS fingerprinting
-            # -sS: TCP SYN scan (stealthy, requires root)
-            # -sV: Version detection for services
-            # -O:  OS detection (requires root)
-            # -T4: Aggressive timing template (faster scanning)
-            scan_args = f'-sS -sV -O -T4'
-            print("Running privileged scan (SYN + OS detection)...")
+        if check_privileges(): # Running with elevated privileges
+            scan_args = '-sS -sV -O -T4'
+            scan_type = "privileged scan (SYN + OS detection)"
         else:
-            # Basic TCP connect scan for unprivileged users
-            # -sT: TCP connect scan (doesn't require root)
-            # -sV: Version detection for services
-            scan_args = f'-sT -sV -T4'
-            print("Running unprivileged scan (TCP connect)...")
+            scan_args = '-sT -sV -T4' # TCP connect scan
+            scan_type = "unprivileged scan (TCP connect)"
             print("Note: For SYN scan and OS detection, run as administrator/root")
 
-        # Execute scan 
-        print(f"Scan arguments: nmap {scan_args} {ip_address}")
-        nm.scan(ip_address, arguments=scan_args)
+        # Display scan type and command
+        print(f"Running {scan_type}...")
+        print(f"Command: nmap {scan_args} -p {port_range} {ip_address}")
 
+        # First try: Discovery scan if it's a network
+        if '/' in ip_address:
+            print(f"\nStep 1: Host discovery on {ip_address}")
+            
+            try:
+                # Perform a ping scan to discover active hosts
+                result = nm.scan(ip_address, arguments='-sn')
+                
+                # Print if host is down
+                if not nm.all_hosts():
+                    print(f"❌ No active hosts found on network {ip_address}")
+                    print("Troubleshooting suggestions:")
+                    print("1. Verify VMs are running")
+                    print("2. Check VM network configuration")
+                    print("3. Try scanning individual IPs (e.g., 192.168.64.2)")
+                    return
+                
+                # Check for active hosts but exclude network gateway (.1) if present
+                active_hosts = [host for host in nm.all_hosts() if not host.endswith('.1')]
+                print(f"✅ Found {len(active_hosts)} active hosts: {active_hosts}")
+                
+                # Scan each discovered host
+                for host in active_hosts:
+                    scan_individual_host(nm, host, port_range, scan_args)
+                
+            except Exception as e:
+                print(f"❌ Scan failed: {e}")
+                return
+        
+        else:
+            # Single host scan
+            scan_individual_host(nm, ip_address, port_range, scan_args)
 
     except nmap.PortScannerError as e:
         print(f"nmap error: {e}")
     except Exception as e:
         print(f"An error occurred during scanning: {e}")
-
-    # Check if the IP address was found in the scan results or host is down
-    if ip_address not in nm.all_hosts():
-        print(f"\nNo information found for {ip_address}. The host may be down, scan blocked.")
-        return
-    
-    # Display host info & scan results
-    host_status = nm[ip_address].state()
-    print(f" Host Status: {host_status}")
-    
-
-    # Check if the host is up
-    if nm[ip_address].state() == 'up':
-        print(f"\nHost {ip_address} is up.")
-
-        # Display OS detection results if available
-        if 'osmatch' in nm[ip_address]:
-            print("\nOperating System Detection:")
-
-            # Sort OS matches by accuracy, descending
-            os_matches = sorted(nm[ip_address]['osmatch'], 
-                                key=lambda x: x['accuracy'], reverse=True)
-            
-            # Show top 3 OS matches
-            for osmatch in enumerate(os_matches[:3], start=1):
-                print(f" {osmatch[0]}. {osmatch[1]['name']} (Accuracy: {osmatch[1]['accuracy']}%)")
-
-        else:
-            print("\nOS detection not available or not performed.")
-        
-        # Eval ports and services
-        open_ports_found = False
-
-        for pcl in nm[ip_address].all_protocols():
-            print(f"\nProtocol: {pcl.upper()}")
-
-            # Get all scanned ports given protocol
-            ports = nm[ip_address][pcl].keys()
-            # Sort 
-            sorted_ports = sorted(ports, key=int)
-
-            # Filter and show only open ports
-            for port in sorted_ports:
-                port_info = nm[ip_address][pcl][port]
-                port_state = port_info['state']
-            
-                # Only show open ports
-                if port_state == 'open':
-                    open_ports_found = True
-                    service = port_info.get('name', 'UNKNOWN')
-                    product = port_info.get('product', 'N/A')
-                    version = port_info.get('version', 'N/A')
-                    extra_info = port_info.get('extrainfo', '')
-
-                    # Format output
-                    print(f"  Port {port}/{pcl} - {port_state} - Service: {service} "
-                          f"Product: {product} Version: {version} {extra_info}".strip())
-
-        if not open_ports_found:
-            print("\nNo open ports found in the specified range.")
-            print("Consider expanding the port range or checking firewall settings.")
-
-    else:
-        print(f"\nHost {ip_address} is down or not responding.")
-
 
 def main():
     """
@@ -249,9 +367,10 @@ def main():
     else:
         print("Warning: Not running with elevated privileges. Some scan features may be limited.")
 
-    # Main input loop
+    # Separator
     print("\n" + "="*60)
 
+    # Main input loop
     while True:
         try:
             # Get IP address input from user
@@ -279,7 +398,7 @@ def main():
             scan_ip_address(user_input, port_range)
 
         except KeyboardInterrupt:
-            # Handle Ctrl+C gracefully
+            # Handle Ctrl/CMD + C gracefully
             print("\n\nScan interrupted by user. Exiting... ")
             break;
 
