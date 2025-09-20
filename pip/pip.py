@@ -166,9 +166,25 @@ def scan_ip_address(ip_address, port_range):
     # Check if the host is up
     if nm[ip_address].state() == 'up':
         print(f"\nHost {ip_address} is up.")
+
+        # Display OS detection results if available
+        if 'osmatch' in nm[ip_address]:
+            print("\nOperating System Detection:")
+
+            # Sort OS matches by accuracy, descending
+            os_matches = sorted(nm[ip_address]['osmatch'], 
+                                key=lambda x: x['accuracy'], reverse=True)
             
-        # Display open ports and services
-        print("\nOpen Ports and Services:")
+            # Show top 3 OS matches
+            for osmatch in enumerate(os_matches[:3], start=1):
+                print(f" {osmatch[0]}. {osmatch[1]['name']} (Accuracy: {osmatch[1]['accuracy']}%)")
+
+        else:
+            print("\nOS detection not available or not performed.")
+        
+        # Eval ports and services
+        open_ports_found = False
+
         for proto in nm[ip_address].all_protocols():
             lport = nm[ip_address][proto].keys()
             for port in sorted(lport):
@@ -176,14 +192,10 @@ def scan_ip_address(ip_address, port_range):
                 service = nm[ip_address][proto][port]['name']
                 print(f"  Port {port}/{proto} - {state} - Service: {service}")
 
-        # Display OS detection results if available
-        if 'osmatch' in nm[ip_address]:
-            print("\nOperating System Detection:")
-            for osmatch in nm[ip_address]['osmatch']:
-                print(f"OS: {osmatch['name']} (Accuracy: {osmatch['accuracy']}%)")
-        else:
-            print("\nOS detection not available or not performed.")
-            
+        if not open_ports_found:
+            print("\nNo open ports found in the specified range.")
+            print("Consider expanding the port range or checking firewall settings.")
+
     else:
         print(f"\nHost {ip_address} is down or not responding.")
 
