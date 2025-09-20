@@ -100,7 +100,93 @@ def get_port_range():
         except ValueError:
             print("Invalid format. Please enter the port range in the format 'start-end'.")
 
-# def scan_ip_address(ip_address):
+def scan_ip_address(ip_address, port_range):
+    """
+    Perform an nmap scan on the specified IP address.
+    Displays open ports, services, and OS detection results.
+
+    Args:
+        ip_address (str): The target IP address to scan.
+        port_range (str): The range of ports to scan (e.g., "1-65535").
+    
+    Returns:
+        None. Prints results to console.
+    Note:
+        Results vary based on privilege level.
+        1. With elevated privileges: SYN scan, OS detection.
+        2. Without elevated privileges: TCP connect scan only.
+    """
+
+    print("f\n{'='*50}")
+    print(f"Starting scan on {ip_address} for ports {port_range}...")
+    print(f"{'='*50}")
+
+    # Initialize nmap scanner
+    nm = nmap.PortScanner()
+
+    try:
+
+        # Determine scan arguments based on privilege level
+        if check_privileges():
+            # Advanced scan with SYN stealth, service detection, and OS fingerprinting
+            # -sS: TCP SYN scan (stealthy, requires root)
+            # -sV: Version detection for services
+            # -O:  OS detection (requires root)
+            # -T4: Aggressive timing template (faster scanning)
+            scan_args = f'-sS -sV -O -T4 -p {port_range}'
+            print("Running privileged scan (SYN + OS detection)...")
+        else:
+            # Basic TCP connect scan for unprivileged users
+            # -sT: TCP connect scan (doesn't require root)
+            # -sV: Version detection for services
+            scan_args = f'-sT -sV -T4 -p {port_range}'
+            print("Running unprivileged scan (TCP connect)...")
+            print("Note: For SYN scan and OS detection, run as administrator/root")
+
+        # Execute scan 
+        print(f"Scan arguments: nmap {scan_args} {ip_address}")
+        nm.scan(ip_address, arguments=scan_args)
+
+
+    except nmap.PortScannerError as e:
+        print(f"nmap error: {e}")
+    except Exception as e:
+        print(f"An error occurred during scanning: {e}")
+
+    # Check if the IP address was found in the scan results or host is down
+    if ip_address not in nm.all_hosts():
+        print(f"\nNo information found for {ip_address}. The host may be down, scan blocked.")
+        return
+    
+    # Display host info & scan results
+    host_status = nm[ip_address].state()
+    print(f" Host Status: {host_status}")
+    
+
+    # Check if the host is up
+    if nm[ip_address].state() == 'up':
+        print(f"\nHost {ip_address} is up.")
+            
+        # Display open ports and services
+        print("\nOpen Ports and Services:")
+        for proto in nm[ip_address].all_protocols():
+            lport = nm[ip_address][proto].keys()
+            for port in sorted(lport):
+                state = nm[ip_address][proto][port]['state']
+                service = nm[ip_address][proto][port]['name']
+                print(f"  Port {port}/{proto} - {state} - Service: {service}")
+
+        # Display OS detection results if available
+        if 'osmatch' in nm[ip_address]:
+            print("\nOperating System Detection:")
+            for osmatch in nm[ip_address]['osmatch']:
+                print(f"OS: {osmatch['name']} (Accuracy: {osmatch['accuracy']}%)")
+        else:
+            print("\nOS detection not available or not performed.")
+            
+    else:
+        print(f"\nHost {ip_address} is down or not responding.")
+
 
 def main():
     """
@@ -153,6 +239,9 @@ def main():
 
             # Get port range from user
             port_range = get_port_range()
+
+            # Execute nmap scan
+            scan_ip_address(user_input, port_range)
 
         except KeyboardInterrupt:
             # Handle Ctrl+C gracefully
