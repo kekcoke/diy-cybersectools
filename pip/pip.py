@@ -130,6 +130,11 @@ def ping_test(nm, ip_address):
     except Exception as ping_e:
         print(f"❌ Connectivity test failed: {ping_e}")
 
+def progressive_scan(ip_address, port_range):
+    """Perform progressive scanning with multiple methods"""
+    
+    return (False, "Unknown error")
+
 def scan_individual_host(nm, ip_address, port_range, scan_args):
     """Scan a single host"""
     
@@ -286,60 +291,26 @@ def scan_ip_address(ip_address, port_range):
     print(f"Starting scan on {ip_address} for ports {port_range}...")
     print(f"{'='*50}")
 
-    # Initialize nmap scanner
-    nm = nmap.PortScanner()
+    # Progressive scanning
+    success, results = progressive_scan(ip_address, port_range)
+    
+    # If scan failed, show error and troubleshooting tips and ping target
+    if not success:
+        print(f"❌ Scan failed for {ip_address}: {results}")
+        printf("Troubleshooting suggestions:")
+        print("1. Verify target's IP is accessible")
+        print("2. Check network/firewall settings")
+        print("3. Try scanning a different IP address")
+        print("4. Try other port ranges")
 
-    try:
-        # Determine scan arguments based on privilege level
-        if check_privileges(): # Running with elevated privileges
-            scan_args = '-sS -sV -O -T4'
-            scan_type = "privileged scan (SYN + OS detection)"
-        else:
-            scan_args = '-sT -sV -T4' # TCP connect scan
-            scan_type = "unprivileged scan (TCP connect)"
-            print("Note: For SYN scan and OS detection, run as administrator/root")
+        printf("\n Attempting final connectivity test...")
+        nm = nmap.PortScanner()
 
-        # Display scan type and command
-        print(f"Running {scan_type}...")
-        print(f"Command: nmap {scan_args} -p {port_range} {ip_address}")
-
-        # First try: Discovery scan if it's a network
-        if '/' in ip_address:
-            print(f"\nStep 1: Host discovery on {ip_address}")
-            
-            try:
-                # Perform a ping scan to discover active hosts
-                result = nm.scan(ip_address, arguments='-sn')
-                
-                # Print if host is down
-                if not nm.all_hosts():
-                    print(f"❌ No active hosts found on network {ip_address}")
-                    print("Troubleshooting suggestions:")
-                    print("1. Verify VMs are running")
-                    print("2. Check VM network configuration")
-                    print("3. Try scanning individual IPs (e.g., 192.168.64.2)")
-                    return
-                
-                # Check for active hosts but exclude network gateway (.1) if present
-                active_hosts = [host for host in nm.all_hosts() if not host.endswith('.1')]
-                print(f"✅ Found {len(active_hosts)} active hosts: {active_hosts}")
-                
-                # Scan each discovered host
-                for host in active_hosts:
-                    scan_individual_host(nm, host, port_range, scan_args)
-                
-            except Exception as e:
-                print(f"❌ Scan failed: {e}")
-                return
-        
-        else:
-            # Single host scan
-            scan_individual_host(nm, ip_address, port_range, scan_args)
-
-    except nmap.PortScannerError as e:
-        print(f"nmap error: {e}")
-    except Exception as e:
-        print(f"An error occurred during scanning: {e}")
+        if ping_test(nm, ip_address):
+            print(f"✅ Host {ip_address} is reachable via ping.")
+        return
+    
+    print(f"\nScan completed for {ip_address}.")
 
 def main():
     """
