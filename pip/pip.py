@@ -131,8 +131,11 @@ def ping_test(nm, ip_address):
         print(f"❌ Connectivity test failed: {ping_e}")
 
 def progressive_scan(ip_address, port_range):
-    """Perform progressive scanning with multiple methods"""
+    """Perform progressive scanning with multiple methods
     
+    Returns: (bool, str): Success status and results or error message
+    """
+
     return (False, "Unknown error")
 
 def scan_individual_host(nm, ip_address, port_range, scan_args):
