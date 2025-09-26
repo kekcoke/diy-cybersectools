@@ -136,6 +136,19 @@ def progressive_scan(ip_address, port_range):
     Returns: (bool, str): Success status and results or error message
     """
 
+    nm = nmap.PortScanner()
+    is_root = check_privileges()
+
+    # Different scan arguments, -Pn being the last resort
+    scan_methods = [
+        ('-sn -PE -PS22,80,443', "Ping + SYN scan on common ports"),
+        ('-sn -PS21,25,53,80,135,139,443,445', "Ping + SYN scan on extended common ports"),
+        ('-sn -PU53,67,123,161 -PS22,80', "UDP + TCP discovery"),
+        ('-sn -PR', "ARP ping scan (local network only)"),
+        ('--top-ports 20 --open', "Top 20 ports scan"),
+        ('-Pn', "No ping - treat all hosts as online (last resort)")
+    ]
+
     return (False, "Unknown error")
 
 def scan_individual_host(nm, ip_address, port_range, scan_args):
