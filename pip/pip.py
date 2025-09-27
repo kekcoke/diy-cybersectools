@@ -149,6 +149,27 @@ def progressive_scan(ip_address, port_range):
         ('-Pn', "No ping - treat all hosts as online (last resort)")
     ]
 
+    discovered_hosts = []
+
+    # For a single IP address, try direct scan first
+    if '/' not in ip_address:
+        print(f"\nAttempting direct scan on {ip_address}...")
+
+        if is_root:
+            direct_args = ['-sS -sV -O -T4', '-sS -sV -T4']
+        else:
+            direct_args = ['-sT -sV -T4']
+        
+        for args in direct_args:
+            try:
+                nm.scan(ip_address, port_range, arguments=args)
+                if ip_address in nm.all_hosts():
+                    show_results(nm, ip_address)
+                    return (True, "Scan successful")
+            except Exception as e:
+                print(f"Direct scan with args '{args}' failed: {e}")
+                continue
+
     return (False, "Unknown error")
 
 def scan_individual_host(nm, ip_address, port_range, scan_args):
@@ -327,6 +348,7 @@ def scan_ip_address(ip_address, port_range):
         return
     
     print(f"\nScan completed for {ip_address}.")
+    # show_results(nm, results)
 
 def main():
     """
