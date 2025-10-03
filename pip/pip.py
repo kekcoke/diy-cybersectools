@@ -133,7 +133,7 @@ def ping_test(nm, ip_address):
 def progressive_scan(ip_address, port_range):
     """Perform progressive scanning with multiple methods
     
-    Returns: (bool, str): Success status and results or error message
+    Returns: (success: bool, results: dict)
     """
 
     nm = nmap.PortScanner()
