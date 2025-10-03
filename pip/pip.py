@@ -401,13 +401,13 @@ def scan_ip_address(ip_address, port_range):
     # If scan failed, show error and troubleshooting tips and ping target
     if not success:
         print(f"❌ Scan failed for {ip_address}: {results}")
-        printf("Troubleshooting suggestions:")
+        print("Troubleshooting suggestions:")
         print("1. Verify target's IP is accessible")
         print("2. Check network/firewall settings")
         print("3. Try scanning a different IP address")
         print("4. Try other port ranges")
 
-        printf("\n Attempting final connectivity test...")
+        print("\n Attempting final connectivity test...")
         nm = nmap.PortScanner()
 
         if ping_test(nm, ip_address):
