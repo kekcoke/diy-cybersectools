@@ -151,7 +151,7 @@ def progressive_scan(ip_address, port_range):
 
     discovered_hosts = []
 
-    # For a single IP address, try direct scan first
+    # Step 1. For a single IP address, try direct scan first
     if '/' not in ip_address:
         print(f"\nAttempting direct scan on {ip_address}...")
 
@@ -164,10 +164,10 @@ def progressive_scan(ip_address, port_range):
             try:
                 nm.scan(ip_address, port_range, arguments=args)
                 if ip_address in nm.all_hosts():
-                    show_results(nm, ip_address)
-                    return (True, "Scan successful")
+                    print(f"Direct scan success with: '{args}'")
+                    return True, { ip_address: nm[ip_address] }
             except Exception as e:
-                print(f"Direct scan with args '{args}' failed: {e}")
+                print(f"Direct scan failed with args: '{args}'. Error details: {e}")
                 continue
 
     return (False, "Unknown error")
