@@ -180,7 +180,7 @@ def progressive_scan(ip_address, port_range):
             hosts = [h for h in nm.all_hosts() if not h.endswith('.1')]  # Filter gateway
 
             if hosts:
-                printf(f"Hosts found: {hosts}")
+                print(f"Hosts found: {hosts}")
                 discovered_hosts = hosts
                 break  # Exit loop on first success
         except Exception as e:
