@@ -162,7 +162,7 @@ def progressive_scan(ip_address, port_range):
         
         for args in direct_args:
             try:
-                nm.scan(ip_address, port_range, arguments=args)
+                result = nm.scan(ip_address, port_range, arguments=args)
                 if ip_address in nm.all_hosts():
                     print(f"Direct scan success with: '{args}'")
                     return True, { ip_address: nm[ip_address] }
@@ -170,6 +170,23 @@ def progressive_scan(ip_address, port_range):
                 print(f"Direct scan failed with args: '{args}'. Error details: {e}")
                 continue
 
+    # Step 2. Try other methods progressively
+    print(f"\nStarting progressive scanning methods on {ip_address}...")
+    
+    for args, args_desc in scan_methods:
+        print(f" . Trying method: {args_desc} with args: '{args}'")
+        try:
+            result = nm.scan(ip_address, port_range, arguments=args)
+            hosts = [h for h in nm.all_hosts() if not h.endswith('.1')]  # Filter gateway
+
+            if hosts:
+                printf(f"Hosts found: {hosts}")
+                discovered_hosts = hosts
+                break  # Exit loop on first success
+        except Exception as e:
+            print(f"Method '{args_desc}' failed: {e}")
+            continue
+    
     return (False, "Unknown error")
 
 def scan_individual_host(nm, ip_address, port_range, scan_args):
