@@ -209,7 +209,35 @@ def progressive_scan(ip_address, port_range):
                     continue
         
         return len(results) > 0, results
-    return (False, "Unknown error")
+    
+    # Step 4. LAST RESORT: Use -Pn
+    print(f"All methods exhausted. Trying last resort: '-Pn'...")
+
+    if is_root:
+        pn_args = ['-sS -sV -O -T4 -Pn', '-sS -sV -T4 -Pn']
+    else:
+        pn_args = ['-sT -sV -T4 -Pn']
+    
+    for args in pn_args:
+        try:
+            print(f" . Trying args: '{args}'")
+            result = nm.scan(ip_address, port_range, arguments=args)
+            
+            found = nm.all_hosts
+            if found:
+                print(f"Hosts found with -Pn: {found}")
+                results = { host: nm[host] for host in found }
+                print(f"-Pn scan found: { list(found)}")
+                return True, results
+            else:
+                print(f"-Pn scan found no hosts.")
+
+        except Exception as e:
+            print(f"-Pn method failed with args: '{args}'. Error details: {e}")
+            continue
+    
+    print(f"All methods failed to find hosts.")
+    return False, {}
 
 def scan_individual_host(nm, ip_address, port_range, scan_args):
     """Scan a single host"""
