@@ -117,7 +117,7 @@ def ping_test(nm, ip_address):
             print(f"✅ Host {ip_address} responds to ping - trying limited port scan...")
 
             # Try a quick scan of common ports
-            nm.scan(ip_address, '22,80,443', arguments=scan_args.replace('-O', ''))  # Remove OS detection
+            nm.scan(ip_address, '22,80,443', arguments='-sT -T4')  # No OS detection
             
             # Show results if any ports are open
             if 'tcp' in nm[ip_address]:
@@ -155,6 +155,7 @@ def progressive_scan(ip_address, port_range):
     if '/' not in ip_address:
         print(f"\nAttempting direct scan on {ip_address}...")
 
+        # Scan args based on privilege level
         if is_root:
             direct_args = ['-sS -sV -O -T4', '-sS -sV -T4']
         else:
@@ -163,6 +164,7 @@ def progressive_scan(ip_address, port_range):
         for args in direct_args:
             try:
                 result = nm.scan(ip_address, port_range, arguments=args)
+                # Check if host is found
                 if ip_address in nm.all_hosts():
                     print(f"Direct scan success with: '{args}'")
                     return True, { ip_address: nm[ip_address] }
@@ -177,8 +179,8 @@ def progressive_scan(ip_address, port_range):
         print(f" . Trying method: {args_desc} with args: '{args}'")
         try:
             result = nm.scan(ip_address, port_range, arguments=args)
-            hosts = [h for h in nm.all_hosts() if not h.endswith('.1')]  # Filter gateway
-
+            GATEWAY_IP = "192.168.64.1"
+            hosts = [h for h in nm.all_hosts() if h != GATEWAY_IP] # Filter gateway
             if hosts:
                 print(f"Hosts found: {hosts}")
                 found_hosts = hosts
@@ -191,7 +193,9 @@ def progressive_scan(ip_address, port_range):
     if found_hosts:
         print(f"\nScanning found hosts: {found_hosts}")
         results = {}
+        # Scan each found host in detail
         for host in found_hosts:
+            # Scan args based on privilege level
             if is_root:
                 scan_args = ['-sS -sV -O -T4', '-sS -sV -T4', '-sT -sV -T4']
             else:
@@ -213,6 +217,7 @@ def progressive_scan(ip_address, port_range):
     # Step 4. LAST RESORT: Use -Pn
     print(f"All methods exhausted. Trying last resort: '-Pn'...")
 
+    # Scan pn args based on privilege level
     if is_root:
         pn_args = ['-sS -sV -O -T4 -Pn', '-sS -sV -T4 -Pn']
     else:
@@ -223,11 +228,10 @@ def progressive_scan(ip_address, port_range):
             print(f" . Trying args: '{args}'")
             result = nm.scan(ip_address, port_range, arguments=args)
             
-            found = nm.all_hosts
+            found = nm.all_hosts()
             if found:
                 print(f"Hosts found with -Pn: {found}")
                 results = { host: nm[host] for host in found }
-                print(f"-Pn scan found: { list(found)}")
                 return True, results
             else:
                 print(f"-Pn scan found no hosts.")
@@ -283,96 +287,50 @@ def scan_individual_host(nm, ip_address, port_range, scan_args):
     # Print results on console
     show_results(nm, ip_address)
 
-def show_results(nm, ip_address):
-    """Show scan results for a host via console session"""
-    
-    # Get and show host status
-    host_status = nm[ip_address].state()
-    print(f"\n📊 Host Status: {host_status}")
-    
-    if host_status != 'up':
-        print(f"❌ Host {ip_address} is {host_status}")
-        return
-    
-    print(f"✅ Host {ip_address} is up and responding")
-    
-    # Show OS detection results if available
-    if 'osmatch' in nm[ip_address] and nm[ip_address]['osmatch']:
-        print(f"\n🖥️  Operating System Detection:")
-        
-        # Sort OS matches by accuracy, descending
-        os_matches = sorted(nm[ip_address]['osmatch'], 
-                          key=lambda x: int(x['accuracy']), reverse=True)
-        
-        # Show TOP 3 OS matches
-        for i, osmatch in enumerate(os_matches[:3], 1):
-            print(f"  {i}. {osmatch['name']} (Accuracy: {osmatch['accuracy']}%)")
-    else:
-        print(f"\n🖥️  OS detection: Not available")
-    
-    # Show ports and services
-    open_ports_found = False
-    total_ports_scanned = 0
-    
-    # Show results per protocol
-    for protocol in nm[ip_address].all_protocols():
-        print(f"\n🔍 Protocol: {protocol.upper()}")
-        
-        # Get and sort ports
-        ports = nm[ip_address][protocol].keys()
-        sorted_ports = sorted(ports, key=int)
-        total_ports_scanned += len(sorted_ports)
-        
-        # Show open ports
-        open_ports_this_protocol = []
-        for port in sorted_ports:
-            port_info = nm[ip_address][protocol][port]
-            port_state = port_info['state']
-            
-            # Only show open ports and services
-            if port_state == 'open':
-                open_ports_found = True
-                open_ports_this_protocol.append(port)
-                
-                service = port_info.get('name', 'unknown')
-                product = port_info.get('product', '')
-                version = port_info.get('version', '')
-                extra_info = port_info.get('extrainfo', '')
-                
-                # Build service description string
-                service_desc = service
+def show_results(results):
+    """Display scan results in a readable format"""
 
-                if product and product != '':
-                    service_desc += f" ({product}"
+    for host, data in results.items():
+        print(f"\n{'='*60}")
+        print(f"Results for {host}:")
+        print(f"{'='*60}")
 
-                    if version and version != '':
-                        service_desc += f" {version}"
+        # Host status
+        state = data.get('status', {}).get('state', 'unknown')
+        print(f"Host is {state}")
 
-                    service_desc += ")"
-
-                # Build extra info string
-                if extra_info and extra_info != '':
-                    service_desc += f" - {extra_info}"
-                
-                print(f"  ✅ {port}/{protocol}: {service_desc}")
-        
-        # Show summary for this protocol
-        if open_ports_this_protocol:
-            print(f"  📋 Open ports: {', '.join(map(str, open_ports_this_protocol))}")
-
+        # OS details
+        if 'osmatch' in data and data['osmatch']:
+            os_info = data['osmatch'][0]
+            print(f"Operating System: {os_info.get('name', 'N/A')} (Accuracy: {os_info.get('accuracy', 'N/A')}%)")
         else:
-            print(f"  ❌ No open ports found")
-    
-    # Print final summary
-    if open_ports_found:
-        print(f"\n✅ Scan complete: Found open ports on {ip_address}")
-    else:
-        print(f"\n❌ No open ports found on {ip_address}")
-        print(f"   Scanned {total_ports_scanned} ports")
-        print("   Consider:")
-        print("   • Expanding port range")
-        print("   • Checking host firewall settings")
-        print("   • Verifying services are actually running")
+            print("Operating System: N/A")
+
+        # Services and ports
+        if 'tcp' in data:
+            print("\nOpen TCP Ports:")
+            for port, port_data in sorted(data['tcp'].items()):
+                service = port_data.get('name', 'unknown')
+                version = port_data.get('version', '')
+                product = port_data.get('product', '')
+                extrainfo = port_data.get('extrainfo', '')
+                service_info = f"{service} {product} {version} {extrainfo}".strip()
+                print(f" - Port {port}/tcp: {service_info}")
+        else:
+            print("No open TCP ports found.")
+
+        if 'udp' in data:
+            print("\nOpen UDP Ports:")
+            for port, port_data in sorted(data['udp'].items()):
+                service = port_data.get('name', 'unknown')
+                version = port_data.get('version', '')
+                product = port_data.get('product', '')
+                extrainfo = port_data.get('extrainfo', '')
+                service_info = f"{service} {product} {version} {extrainfo}".strip()
+                print(f" - Port {port}/udp: {service_info}")
+        else:
+            print("No open UDP ports found.")
+            
 
 def scan_ip_address(ip_address, port_range):
     """
@@ -415,7 +373,9 @@ def scan_ip_address(ip_address, port_range):
         return
     
     print(f"\nScan completed for {ip_address}.")
-    # show_results(nm, results)
+    
+    # Show results 
+    show_results(results)
 
 def main():
     """
